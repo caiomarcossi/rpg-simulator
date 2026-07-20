@@ -60,9 +60,16 @@ const chatBox=document.getElementById("chatBox");
 const promptArea=document.getElementById("promptArea");
 const promptBox=document.getElementById("promptBox");
 const promptLabel=document.getElementById("promptLabel");
+const formSection=document.getElementById("formSection");
+const formTitle=document.getElementById("formTitle");
+const formArea=document.getElementById("formArea");
+const formFields=document.getElementById("formFields");
+const formSubmitBtn=document.getElementById("formSubmitBtn");
+const formCancelBtn=document.getElementById("formCancelBtn");
 
 let historyValue="";
 let inputMode=null;
+let formSpec=null;
 let activeMessages={};
 let activeSocket=null;
 let activeMode=null;
@@ -103,12 +110,14 @@ historyElement.selectionStart=selectionStart;
 historyElement.selectionEnd=selectionEnd;
 }
 
-function showPrompt(prompt,action){
+function showPrompt(prompt,action,value){
+hideForm();
 inputMode={action:action};
 promptLabel.textContent=prompt;
 promptArea.hidden=false;
-promptBox.value="";
+promptBox.value=value||"";
 promptBox.focus();
+if(value) promptBox.select();
 }
 
 function hidePrompt(){
@@ -117,8 +126,96 @@ promptArea.hidden=true;
 promptBox.value="";
 }
 
+function fieldWrapId(name){
+return "field_"+name;
+}
+
+function getFormValues(){
+const values={};
+formFields.querySelectorAll("[name]").forEach(function(el){
+values[el.name]=el.value;
+});
+return values;
+}
+
+function updateConditionalFields(){
+if(!formSpec) return;
+const values=getFormValues();
+formSpec.fields.forEach(function(field){
+const wrap=document.getElementById(fieldWrapId(field.name)+"_wrap");
+if(!wrap) return;
+let visible=true;
+if(field.conditional){
+visible=String(values[field.conditional.field])===String(field.conditional.equals);
+}
+wrap.hidden=!visible;
+const input=document.getElementById(fieldWrapId(field.name));
+if(input) input.required=!!(field.required&&visible);
+});
+}
+
+function showForm(spec){
+hidePrompt();
+formSpec=spec;
+formTitle.textContent=spec.title||"";
+formFields.replaceChildren();
+formSubmitBtn.textContent=spec.submit_label||"Salvar";
+if(spec.cancel_action){
+formCancelBtn.hidden=false;
+formCancelBtn.textContent=spec.cancel_label||"Cancelar";
+}else{
+formCancelBtn.hidden=true;
+}
+(spec.fields||[]).forEach(function(field){
+const wrap=document.createElement("div");
+wrap.id=fieldWrapId(field.name)+"_wrap";
+wrap.className="form-field";
+const label=document.createElement("label");
+label.textContent=field.label;
+label.setAttribute("for",fieldWrapId(field.name));
+let input;
+if(field.type==="textarea"){
+input=document.createElement("textarea");
+}else if(field.type==="select"){
+input=document.createElement("select");
+(field.options||[]).forEach(function(opt){
+const o=document.createElement("option");
+o.value=opt.value;
+o.textContent=opt.label;
+if(String(opt.value)===String(field.value)) o.selected=true;
+input.appendChild(o);
+});
+}else{
+input=document.createElement("input");
+input.type=field.type==="number"?"number":"text";
+if(field.type==="number"){
+if(field.min!==undefined&&field.min!==null) input.min=field.min;
+if(field.max!==undefined&&field.max!==null) input.max=field.max;
+}
+}
+input.id=fieldWrapId(field.name);
+input.name=field.name;
+if(field.type!=="select") input.value=field.value===undefined||field.value===null?"":field.value;
+if(field.required) input.required=true;
+input.addEventListener("change",updateConditionalFields);
+wrap.appendChild(label);
+wrap.appendChild(input);
+formFields.appendChild(wrap);
+});
+updateConditionalFields();
+formSection.hidden=false;
+const firstField=formFields.querySelector("input,select,textarea");
+if(firstField) firstField.focus();
+}
+
+function hideForm(){
+formSpec=null;
+formSection.hidden=true;
+formFields.replaceChildren();
+}
+
 function renderActions(actions,keepFocus){
-if(!keepFocus) hidePrompt();
+if(!keepFocus){ hidePrompt(); hideForm(); }
 const previousButtons=getActionButtons();
 const previousIndex=previousButtons.indexOf(document.activeElement);
 actionsMenu.replaceChildren();
@@ -173,10 +270,14 @@ if(event.key==="End"){ event.preventDefault(); focusActionButton(buttons.length-
 }
 
 function handleAction(action){
+if(action.type==="download"){
+window.open(action.url,"_blank");
+return;
+}
 if(action.type==="hub.disconnect"){
 try{
 if(activeSocket && activeSocket.readyState===WebSocket.OPEN){
-activeSocket.close();
+activeSocket.send(JSON.stringify({type:"hub.disconnect"}));
 }
 }catch(e){}
 window.location.href=action.landing_url;
@@ -220,7 +321,12 @@ return;
 }
 if(data.type==="hub.input"){
 addHistory(data.prompt);
-showPrompt(data.prompt,data.action);
+showPrompt(data.prompt,data.action,data.value);
+return;
+}
+if(data.type==="hub.form"){
+if(data.message) addHistory(data.message);
+showForm(data);
 return;
 }
 if(data.type==="player.connected"||data.type==="player.disconnected"){
@@ -274,6 +380,10 @@ addHistory(data.message);
 renderActions(data.actions||[]);
 return;
 }
+if(data.type==="table.left"){
+connectHub();
+return;
+}
 if(data.type==="chat.message"||data.type==="player.left"){
 addHistory(data.message);
 return;
@@ -286,45 +396,37 @@ const protocol=window.location.protocol==="https:"?"wss":"ws";
 return new WebSocket(protocol+"://"+window.location.host+url);
 }
 
-function closeActiveSocket(callback){
-if(!activeSocket){ callback(); return; }
+function openSocket(url,mode){
+hidePrompt();
+hideForm();
+const socket=buildSocket(url);
+socket.addEventListener("message",handleMessage);
+socket.addEventListener("open",function(){
 const old=activeSocket;
-activeSocket=null;
-if(old.readyState===WebSocket.CLOSED){
-callback();
-return;
+activeSocket=socket;
+activeMode=mode;
+hidePrompt();
+hideForm();
+if(old && old!==socket){
+old.removeEventListener("message",handleMessage);
+if(old.readyState===WebSocket.OPEN){
+try{ old.close(); }catch(e){}
 }
-old.addEventListener("close",function(){ callback(); },{once:true});
-old.close();
+}
+});
+socket.addEventListener("close",function(){
+if(activeSocket!==socket) return;
+addHistory(activeMessages.connection_closed||"");
+if(mode==="table") connectHub();
+});
 }
 
 function connectHub(){
-closeActiveSocket(function(){
-hidePrompt();
-activeMode="hub";
-const socket=buildSocket("/ws/rpg/hub/");
-activeSocket=socket;
-socket.addEventListener("message",handleMessage);
-socket.addEventListener("close",function(){
-if(activeSocket!==socket) return;
-addHistory(activeMessages.connection_closed||"");
-});
-});
+openSocket("/ws/rpg/hub/","hub");
 }
 
 function connectTable(tableToken){
-closeActiveSocket(function(){
-hidePrompt();
-activeMode="table";
-const socket=buildSocket("/ws/rpg/table/"+tableToken+"/");
-activeSocket=socket;
-socket.addEventListener("message",handleMessage);
-socket.addEventListener("close",function(){
-if(activeSocket!==socket) return;
-addHistory(activeMessages.connection_closed||"");
-connectHub();
-});
-});
+openSocket("/ws/rpg/table/"+tableToken+"/","table");
 }
 
 historyElement.addEventListener("beforeinput",function(e){ e.preventDefault(); });
@@ -345,12 +447,44 @@ promptArea.addEventListener("submit",function(event){
 event.preventDefault();
 if(!inputMode) return;
 const value=promptBox.value.trim();
-if(!value) return;
 if(!activeSocket || activeSocket.readyState!==WebSocket.OPEN) return;
 const action=inputMode.action;
 hidePrompt();
 activeSocket.send(JSON.stringify({type:action,value:value}));
 });
+
+formArea.addEventListener("keydown",function(event){
+if(event.key==="Escape"){
+event.preventDefault();
+cancelForm();
+}
+});
+
+formArea.addEventListener("submit",function(event){
+event.preventDefault();
+if(!formSpec) return;
+if(!activeSocket || activeSocket.readyState!==WebSocket.OPEN) return;
+const values=getFormValues();
+const action=formSpec.action;
+hideForm();
+activeSocket.send(JSON.stringify({type:action,fields:values}));
+});
+
+formCancelBtn.addEventListener("click",function(){
+cancelForm();
+});
+
+function cancelForm(){
+if(!formSpec){ hideForm(); return; }
+const cancelAction=formSpec.cancel_action;
+const cancelData=formSpec.cancel_data||{};
+hideForm();
+if(cancelAction && activeSocket && activeSocket.readyState===WebSocket.OPEN){
+activeSocket.send(JSON.stringify(Object.assign({type:cancelAction},cancelData)));
+}else{
+sendCurrentActionsRequest();
+}
+}
 
 function sendCurrentActionsRequest(){
 if(!activeSocket || activeSocket.readyState!==WebSocket.OPEN) return;

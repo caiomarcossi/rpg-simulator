@@ -34,6 +34,7 @@ async def get_online_excluding(user_id):
 	return {uid:data for uid,data in online.items() if uid!=user_id}
 
 _OWNER="presence:owner:{}"
+_SEEN="presence:seen:{}"
 
 async def claim_connection(user_id,channel_name):
 	await cache.aset(_OWNER.format(user_id),channel_name,timeout=None)
@@ -44,3 +45,12 @@ async def is_current_connection(user_id,channel_name):
 async def release_connection(user_id,channel_name):
 	if await cache.aget(_OWNER.format(user_id))==channel_name:
 		await cache.adelete(_OWNER.format(user_id))
+
+async def has_been_seen(user_id):
+	return bool(await cache.aget(_SEEN.format(user_id)))
+
+async def mark_seen(user_id):
+	await cache.aset(_SEEN.format(user_id),True,timeout=None)
+
+async def clear_seen(user_id):
+	await cache.adelete(_SEEN.format(user_id))

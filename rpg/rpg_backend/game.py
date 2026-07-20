@@ -5,6 +5,16 @@ def _pk(token): return f"game:players:{token}"
 def _sk(token): return f"game:state:{token}"
 def _ck(token,user_id): return f"game:challenge:{token}:{user_id}"
 def _chk(token,user_id): return f"game:pchan:{token}:{user_id}"
+def _seenk(token,user_id): return f"game:seen:{token}:{user_id}"
+
+async def has_been_seen(token,user_id):
+	return bool(await cache.aget(_seenk(token,user_id)))
+
+async def mark_seen(token,user_id):
+	await cache.aset(_seenk(token,user_id),True,timeout=None)
+
+async def clear_seen(token,user_id):
+	await cache.adelete(_seenk(token,user_id))
 
 async def player_joined(token,user_id,username,channel):
 	players=await cache.aget(_pk(token)) or {}

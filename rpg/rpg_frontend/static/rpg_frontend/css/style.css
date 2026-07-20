@@ -110,7 +110,8 @@ label {
 }
 
 input,
-textarea {
+textarea,
+select {
     width: 100%;
     border: 1px solid rgba(148, 163, 184, 0.35);
     border-radius: 12px;
@@ -129,7 +130,8 @@ textarea {
 }
 
 input:focus,
-textarea:focus {
+textarea:focus,
+select:focus {
     outline: 2px solid rgba(245, 158, 11, 0.45);
     outline-offset: 2px;
     border-color: transparent;
@@ -519,6 +521,75 @@ input::placeholder {
 
 #promptArea button:hover {
     background: linear-gradient(135deg, var(--accent-hover), #f472b6);
+}
+
+/* — Multi-field form — */
+#formSection {
+    flex-shrink: 0;
+    border: 1px solid var(--surface-border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    backdrop-filter: blur(8px);
+    padding: 14px 16px;
+    max-height: 60vh;
+    overflow-y: auto;
+}
+
+#formSection h2 {
+    font-size: 0.95rem;
+    color: var(--accent);
+    margin-bottom: 0.75rem;
+}
+
+.form-field {
+    margin-bottom: 1rem;
+}
+
+.form-field:last-child {
+    margin-bottom: 0;
+}
+
+#formArea {
+    display: flex;
+    flex-direction: column;
+}
+
+#formSubmitBtn,
+#formCancelBtn {
+    flex-shrink: 0;
+    padding: 0.6rem 1.25rem;
+    border-radius: 999px;
+    font: inherit;
+    font-size: 0.88rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    margin-top: 0.5rem;
+    margin-right: 8px;
+}
+
+#formSubmitBtn {
+    border: 0;
+    background: linear-gradient(135deg, var(--accent), #fb7185);
+    color: #0f172a;
+    transition: background 0.2s;
+}
+
+#formSubmitBtn:hover {
+    background: linear-gradient(135deg, var(--accent-hover), #f472b6);
+}
+
+#formCancelBtn {
+    border: 1.5px solid rgba(148, 163, 184, 0.4);
+    background: transparent;
+    color: var(--muted);
+    transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+
+#formCancelBtn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(245, 158, 11, 0.08);
 }
 
 /* — Chat input — */

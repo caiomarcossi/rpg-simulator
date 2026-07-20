@@ -4,7 +4,7 @@
     {
       "name": "table-forge",
       "runtimeExecutable": "cmd",
-      "runtimeArgs": ["/c", "runserver.bat"],
+      "runtimeArgs": ["/c", "D:\\fontes\\table-forge\\runserver.bat"],
       "port": 8000,
       "autoPort": false
     }

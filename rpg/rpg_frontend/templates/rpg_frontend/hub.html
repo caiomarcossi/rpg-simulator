@@ -39,6 +39,15 @@ Table Forge
 <button type="submit">{{ ui_send_button }}</button>
 </form>
 
+<section id="formSection" aria-labelledby="formTitle" hidden>
+<h2 id="formTitle"></h2>
+<form id="formArea">
+<div id="formFields"></div>
+<button type="submit" id="formSubmitBtn"></button>
+<button type="button" id="formCancelBtn"></button>
+</form>
+</section>
+
 <form id="chatArea">
 <label for="chatBox">{{ ui_chat_label }}</label>
 <input type="text" id="chatBox" autocomplete="off">
@@ -48,5 +57,5 @@ Table Forge
 {% endblock %}
 
 {% block scripts %}
-<script src="{% static 'rpg_frontend/js/hub.js' %}?v=20260618a"></script>
+<script src="{% static 'rpg_frontend/js/hub.js' %}?v=20260720b"></script>
 {% endblock %}

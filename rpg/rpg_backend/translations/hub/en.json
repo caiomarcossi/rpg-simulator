@@ -2,6 +2,8 @@
 	"hub_connected": "Hub connected.",
 	"player_connected": "{username} connected.",
 	"player_disconnected": "{username} disconnected.",
+	"player_reconnected": "{username} recovered the connection.",
+	"player_connection_lost": "{username}'s connection dropped.",
 	"ui_history_title": "History",
 	"ui_game_title": "Game",
 	"ui_actions_title": "Actions",
